@@ -1,0 +1,9 @@
+{{ $card := .card }}
+<a class="gallery-sheet{{ if .cover }} gallery-sheet--cover{{ end }}"
+  href="{{ $card.href }}" data-gallery-index="{{ $card.index }}"
+  style="--sheet-tilt: {{ $card.tilt }}deg"
+  {{ if .detail }}data-gallery-enlarge{{ end }}>
+  <span class="gallery-sheet-art">
+    <img src="{{ $card.thumb.RelPermalink }}" alt="{{ $card.caption }}" width="{{ $card.thumb.Width }}" height="{{ $card.thumb.Height }}" decoding="async" loading="lazy">
+  </span>
+</a>

@@ -19,7 +19,7 @@ weight = 2
 [[main]]
 name = "Blog"
 url = "/blog"
-weight = 4
+weight = 5
 
 [[main]]
 name = "Projects"
@@ -71,3 +71,8 @@ weight = 1
 # name = "Privacy Policy"
 # url = "/privacy-policy"
 # weight = 3
+
+[[main]]
+name = "Gallery"
+url = "/gallery/"
+weight = 4

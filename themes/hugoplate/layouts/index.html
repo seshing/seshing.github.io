@@ -11,10 +11,11 @@
             <p class="mb-8">
               {{ .content | markdownify }}
             </p>
-            {{ $profileImg := resources.Get "images/profile_img.jpg" }}
+            {{ $profileImg := resources.Get .image }}
             <div class="profile-stage" data-profile-ripple>
               <div class="profile-ripple" aria-hidden="true"><canvas></canvas></div>
-              <img src="{{ $profileImg.Permalink }}" alt="Profile Image" class="profile-img">
+              <img src="{{ $profileImg.RelPermalink }}" alt="Profile Image" class="profile-img"
+                width="{{ $profileImg.Width }}" height="{{ $profileImg.Height }}" fetchpriority="high">
             </div>
             {{ $rippleScript := resources.Get "js/profile-ripple.js" | minify | fingerprint }}
             <script defer src="{{ $rippleScript.RelPermalink }}" integrity="{{ $rippleScript.Data.Integrity }}"></script>
@@ -309,7 +310,8 @@
                         {{ $thumbnailResource := resources.Get .thumbnail }}
                         {{ if $thumbnailResource }}
                           {{ $thumbnailExists = true }}
-                          <img src="{{ $thumbnailResource.Permalink }}" alt="{{ .title }} thumbnail" class="w-full h-full object-cover">
+                          <img src="{{ $thumbnailResource.RelPermalink }}" alt="{{ .title }} thumbnail" class="w-full h-full object-cover"
+                            width="{{ $thumbnailResource.Width }}" height="{{ $thumbnailResource.Height }}" loading="lazy" decoding="async">
                         {{ end }}
                       {{ end }}
                       {{ if not $thumbnailExists }}

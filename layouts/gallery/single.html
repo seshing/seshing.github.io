@@ -1,0 +1,36 @@
+{{ define "main" }}
+<link rel="stylesheet" href="{{ "gallery-ui/gallery.css" | relURL }}">
+<article class="gallery-page gallery-detail">
+  <a class="gallery-back" href="{{ "gallery/" | relURL }}">Back to Gallery</a>
+  <header class="gallery-heading">
+    <p class="gallery-meta">{{ .Params.category }} · {{ .Params.venue }} · {{ .Params.period }}</p>
+    <h1>{{ .Title }}</h1>
+    <p>{{ .Description }}</p>
+  </header>
+
+  <section class="gallery-group" aria-labelledby="selected-slides">
+    <div class="gallery-section-header">
+      <h2 id="selected-slides">{{ if .Params.lectures }}Selected Lectures{{ else if eq .Params.category "Design" }}Selected Drawings{{ else }}Selected Slides{{ end }}</h2>
+      {{ with .Resources.GetMatch "slides.pdf" }}
+        <a class="gallery-pdf" href="{{ .RelPermalink }}">Open slides (PDF)</a>
+      {{ end }}
+    </div>
+    {{ if .Params.lectures }}
+      {{ range .Params.lectures }}
+        <article class="gallery-row gallery-lecture" id="lecture-{{ .key }}">
+          <div class="gallery-row-copy">
+            <h3>{{ .title }}</h3>
+            <p>{{ .description }}</p>
+          </div>
+          {{ partial "gallery/slides.html" (dict "page" $ "detail" true "lecture" .) }}
+        </article>
+      {{ end }}
+    {{ else }}
+      {{ partial "gallery/slides.html" (dict "page" . "detail" true) }}
+    {{ end }}
+  </section>
+
+</article>
+{{ partial "gallery/lightbox.html" . }}
+<script src="{{ "gallery-ui/gallery.js" | relURL }}" defer></script>
+{{ end }}

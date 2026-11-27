@@ -4,7 +4,7 @@ banner:
   title: "Hi, this is Xiucheng 👋🏻"
   content: "I am currently a PhD candidate at the [<u>Urban Analytics Lab</u>](https://ual.sg), [<u>NUS</u>](https://www.nus.edu.sg/). My research centers on building-level investigations of urban environments, integrating computer vision, graph neural networks, and multi-modal geospatial data to predict building attributes and uncover patterns of urban form and sustainability."
   image_class: "profile-img" # Add class for circular styling
-  image: "/images/profile_img.jpg"
+  image: "/images/home/profile.webp"
   button:
     enable: false
     label: "Get Started For Free"
@@ -43,13 +43,13 @@ videos:
     year: "2024"
     platform: "YouTube"
     link: "https://www.youtube.com/watch?v=HPFjeKFT6ME"
-    thumbnail: "/images/blog/04-bd-perception-video/thumbnail.jpg"
+    thumbnail: "/images/home/architectural-perception.webp"
     description: "Exploring the relationship between architectural design and human emotional well-being through perception studies."
   - title: "Tutorial: Generating voxel 3D city model for cities worldwide"
     year: "2025"
     platform: "YouTube"
     link: "https://www.youtube.com/watch?v=qHusvKB07qk&t=3s"
-    thumbnail: "/images/video-thumbnails/voxcity.jpg"
+    thumbnail: "/images/home/voxcity.webp"
     description: "Step-by-step tutorial on creating 3D voxel city models for urban analysis and visualization."
   # - title: "Presentation: 11th GISChat, the Application of Human Perception in Urban Studies"
   #   year: "2024"
@@ -62,7 +62,7 @@ videos:
     year: "2024"
     platform: "YouTube"
     link: "https://www.youtube.com/watch?v=OH7QZA3sENw&list=LL&index=2&t=1989s"
-    thumbnail: "/images/blog/11-ccai/ccai-presentation.png"
+    thumbnail: "/images/home/climate-change-ai.webp"
     description: "Presentation on applying human perception methodologies in building-level research."
     # language: "Chinese"
 

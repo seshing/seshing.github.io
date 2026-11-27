@@ -1,0 +1,39 @@
+{{ define "main" }}
+<link rel="stylesheet" href="{{ "gallery-ui/gallery.css" | relURL }}">
+{{ $items := .RegularPagesRecursive.ByWeight }}
+{{ $sections := slice
+  (dict "title" "Teaching" "category" "Course")
+  (dict "title" "Design" "category" "Design")
+  (dict "title" "Talks" "category" "Talk")
+}}
+<section class="gallery-page">
+  <header class="gallery-heading">
+    <h1>{{ .Title }}</h1>
+    <p>{{ .Description }}</p>
+    <nav class="gallery-nav" aria-label="Gallery sections">
+      {{ range $sections }}
+        <a href="#{{ .title | anchorize }}">{{ .title }}</a>
+      {{ end }}
+    </nav>
+  </header>
+
+  {{ range $sections }}
+    {{ $entries := where $items "Params.category" .category }}
+    {{ if $entries }}
+      <section class="gallery-group" aria-labelledby="{{ .title | anchorize }}">
+        <h2 id="{{ .title | anchorize }}">{{ .title }}</h2>
+        {{ range $entries }}
+          <article class="gallery-row">
+            <div class="gallery-row-copy">
+              <p class="gallery-meta">{{ .Params.venue }} · {{ .Params.period }}</p>
+              <h3><a href="{{ .RelPermalink }}">{{ .Title }}</a></h3>
+              <p>{{ .Description }}</p>
+            </div>
+            {{ partial "gallery/slides.html" (dict "page" . "detail" false) }}
+          </article>
+        {{ end }}
+      </section>
+    {{ end }}
+  {{ end }}
+</section>
+{{ end }}
