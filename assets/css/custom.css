@@ -1,4 +1,29 @@
 /* Add your own custom styles here */
+/* One logo column, so every title starts on the same line. */
+.experience-list {
+    width: fit-content;
+    max-width: 100%;
+    margin-inline: auto;
+}
+
+.experience-logo {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100px;
+}
+
+@media (max-width: 640px) {
+    .experience-logo {
+        width: 64px;
+        margin-right: 1rem;
+    }
+
+    .experience-logo-wide .experience-logo img {
+        width: 64px;
+    }
+}
+
 .experience-logo-wide img {
     width: 100px;
     height: auto;

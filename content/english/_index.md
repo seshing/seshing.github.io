@@ -73,7 +73,7 @@ publications:
     paper_info: "Published in Landscape and Urban Planning, 2023"
     pdf_link: "https://ual.sg/publication/2023-landup-svi-evolution/2023-landup-svi-evolution.pdf"
     # cite_link: "https://example.com/citation-deep-learning-urban-analytics"
-    doi_link: "https://doi.org/10.1234/urbananalytics.2023.001"
+    doi_link: "https://doi.org/10.1016/j.landurbplan.2023.104802"
     bibtex: |
       @article{liang2023revealing,
       title={Revealing spatio-temporal evolution of urban visual environments with street view imagery},

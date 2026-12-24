@@ -76,3 +76,19 @@
 .top-actions{top:auto;left:auto;right:30px;bottom:22px}.about-panel{top:auto;bottom:86px;max-height:calc(100svh - 200px)}
 @media(max-width:1000px){.identity{max-width:calc(100vw - 350px)}.partner-logos img{width:260px}.top-actions{right:20px;bottom:calc(var(--bottom-controls-height,170px) + 82px + env(safe-area-inset-bottom))}.about-panel{bottom:calc(var(--bottom-controls-height,170px) + 144px + env(safe-area-inset-bottom));max-height:calc(100svh - var(--bottom-controls-height,170px) - 220px)}}
 @media(max-width:700px){.identity{max-width:calc(100vw - 32px)}.partner-logos{top:94px;right:16px;gap:12px}.partner-logos img{width:220px;height:auto}.top-actions{right:16px}.about-panel{top:110px;bottom:calc(var(--bottom-controls-height,170px) + 134px + env(safe-area-inset-bottom));max-height:none}}
+
+/* Node types are named once: beside their layers, or in one row where the layers leave no room. */
+.layer-label b{font-weight:400;font-size:.8em;opacity:.65;margin-left:4px}
+#app:not(.compact-labels) #legend{display:none}
+#app.compact-labels .layer-label{visibility:hidden}
+.legend{top:104px;left:34px;flex-direction:row;flex-wrap:wrap;gap:8px 22px;font-size:17px;max-width:calc(100vw - 68px)}
+.legend b,.legend>span b{display:inline;padding-left:0;min-width:0;font-size:15px}
+@media(max-width:700px){.legend{top:154px;left:16px;right:16px;max-width:none;gap:6px 14px;font-size:13px}.legend>span{gap:6px}.legend b,.legend>span b{font-size:12px}}
+
+/* Saved Top-1 labels for every building take the same place once the result appears. */
+#app .prediction-key{display:flex;opacity:0;visibility:hidden;transition:opacity .8s .4s,visibility 0s 1.2s}
+#app .prediction-key.is-visible{opacity:1;visibility:visible;transition:opacity .8s .4s}
+.prediction-key i{width:8px;height:8px;border-radius:3px}
+#app.has-prediction #legend{display:none}
+@media(prefers-reduced-motion:reduce){#app .prediction-key,#app .prediction-key.is-visible{transition:none}}
+.prediction-label{white-space:nowrap!important;width:max-content}

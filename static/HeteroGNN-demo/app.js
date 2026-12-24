@@ -13,6 +13,9 @@ const NEXT = ['Explode', 'Build graph', 'Propagate', 'Restart'];
 const GRAPH_STEPS = ['Generate nodes', 'Within-layer connections', 'Cross-layer connections'];
 const GRAPH_DURATIONS = [2.6, 4.2, 4.2];
 const PROPAGATE_DURATIONS = [0, 5.5, 5.5], PREDICTION_FADE = 2;
+// Saved Top-1 labels spread outward from the target once its prediction appears.
+const PREDICTION_COLORS = { office: '#3f7fb5', apartments: '#4fb096', commercial: '#e2a159', house: '#b3bf5c', education: '#d9869c', public: '#9684cc' };
+const UNPREDICTED_COLOR = '#c3cad0', SPREAD_DURATION = 2.4, SPREAD_FADE = .7;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const titleCase = value => String(value).replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
@@ -22,15 +25,29 @@ let stage = 0, target, inspected, playing = false, flowPaused = false, flowTime 
 let graphStep = 0, graphTime = 0, nodeTime = 0;
 let propagateStep = 0;
 let loopPropagation = false;
-let predictionShown = false, revealTime = 0;
+let predictionShown = false, revealTime = 0, spreadTime = 0, spreadOrigin = null;
+let awakeUntil = 0;
 const graphEdgeCounts = [0, 0, 0];
 let span = 600, radius = 280, zoomGoal = 1, lastFrame = performance.now();
 const nodes = new Map(), layers = new Map(), nodeButtons = new Map(), nodeDiscs = new Map(), geometries = [], edges = [];
 const basemapMaterials = [];
 const layerTags = [], selection = new Set(), activeIntra = new Set(), activeCross = new Set();
+const spreadDelays = new Map();
 const viewGoal = new THREE.Vector3(), projected = new THREE.Vector3();
 const raycaster = new THREE.Raycaster(), pointer = new THREE.Vector2();
 let pointerDown;
+
+// The scene is redrawn only while something moves, so an idle page stays idle.
+function wake(duration = 3000) {
+  awakeUntil = Math.max(awakeUntil, performance.now() + duration);
+}
+
+// Photographs keep their archived PNG bytes; the page shows a lighter WebP copy and falls back to the original.
+function showImage(img, asset) {
+  const original = asset.src + (asset.sha256 ? '?v=' + asset.sha256.slice(0, 10) : '');
+  img.onerror = () => { img.onerror = null; img.src = original; };
+  img.src = original.replace('.png', '.webp');
+}
 
 function shapes(geometry) {
   if (!geometry) return [];
@@ -53,7 +70,7 @@ function polygonMesh(node, group, color, height = 1, opacity = 1, outline = fals
     mesh.castShadow = group === baseCity;
     mesh.receiveShadow = true;
     group.add(mesh);
-    geometries.push({ mesh, node, base: group === baseCity, opacity });
+    geometries.push({ mesh, node, base: group === baseCity, opacity, color: new THREE.Color(color), prediction: node.type === 'building' ? new THREE.Color(PREDICTION_COLORS[node.prediction?.top1] || UNPREDICTED_COLOR) : null });
     if (outline) {
       const edge = new THREE.LineSegments(new THREE.EdgesGeometry(geometry, 25), new THREE.LineBasicMaterial({ color: '#8f9ba4', transparent: true, opacity: .2 }));
       group.add(edge);
@@ -105,6 +122,7 @@ async function createBasemap() {
       transparent: true, depthWrite: false, side: THREE.DoubleSide
     });
     basemapMaterials.push(material);
+    wake();
     const mesh = new THREE.Mesh(geometry, material);
     mesh.renderOrder = -5;
     scene.add(mesh);
@@ -187,9 +205,10 @@ function createCity() {
     addNodeDisc(node);
     addNodeButton(node);
   }
+  const count = type => data.nodes.filter(node => node.type === type).length;
   const labels = [
-    ['plot', 'Urban plot', '03'], ['building', 'Building', '02'],
-    ['street', 'Street &<br><span class="intersection-label">Intersection</span>', '01']
+    ['plot', `Urban plot <b>${count('plot')}</b>`, '03'], ['building', `Building <b>${count('building')}</b>`, '02'],
+    ['street', `Street <b>${count('street')}</b><br><span class="intersection-label">Intersection <b>${count('intersection')}</b></span>`, '01']
   ];
   for (const [type, text, number] of labels) {
     const element = document.createElement('div');
@@ -201,7 +220,8 @@ function createCity() {
     layerTags.push({ type, element, coordinates });
   }
   span = radius * 1.68;
-  for (const type of Object.keys(TYPES)) $(`count-${type}`).textContent = data.nodes.filter(n => n.type === type).length;
+  for (const type of Object.keys(TYPES)) $(`count-${type}`).textContent = count(type);
+  renderPredictionKey();
 }
 
 function flowMaterial(start, end, opacity = .85) {
@@ -299,11 +319,45 @@ function neighborhood() {
   }
 }
 
+function renderPredictionKey() {
+  const counts = {};
+  for (const node of data.nodes) if (node.type === 'building') {
+    const type = node.prediction?.top1 || 'none';
+    counts[type] = (counts[type] || 0) + 1;
+  }
+  const { none, ...types } = counts;
+  $('prediction-key').innerHTML = Object.entries(types).sort((a, b) => b[1] - a[1])
+    .map(([type, n]) => `<span><i style="--color:${PREDICTION_COLORS[type] || UNPREDICTED_COLOR}"></i>${escape(titleCase(type))} <b>${n}</b></span>`).join('')
+    + (none ? `<span><i style="--color:${UNPREDICTED_COLOR}"></i>No prediction <b>${none}</b></span>` : '');
+}
+
+function startSpread() {
+  spreadTime = 0; spreadOrigin = target;
+  const distances = data.nodes.filter(node => node.type === 'building')
+    .map(node => [node.id, Math.hypot(node.position[0] - target.position[0], node.position[1] - target.position[1])]);
+  const farthest = Math.max(1, ...distances.map(([, distance]) => distance));
+  spreadDelays.clear();
+  for (const [id, distance] of distances) spreadDelays.set(id, distance / farthest * (SPREAD_DURATION - SPREAD_FADE));
+}
+
+function spreadAmount(node) {
+  if (stage !== 3 || !predictionShown || node.type !== 'building') return 0;
+  if (reducedMotion) return 1;
+  const t = THREE.MathUtils.clamp((spreadTime - (spreadDelays.get(node.id) || 0)) / SPREAD_FADE, 0, 1);
+  return t * t * (3 - 2 * t);
+}
+
 function chooseTarget(node) {
   if (node.type !== 'building' || !node.prediction) return;
   if (node.id === target?.id) return;
-  target = node; flowTime = 0; predictionShown = false; revealTime = 0;
-  if (stage === 3) setPropagateStep(0);
+  target = node;
+  // Once the result is on screen, other buildings can be read without replaying the propagation.
+  if (stage === 3 && predictionShown) revealTime = PREDICTION_FADE;
+  else {
+    flowTime = 0; predictionShown = false; revealTime = 0;
+    if (stage === 3) setPropagateStep(0);
+  }
+  wake();
   updatePlayButton();
   neighborhood();
   for (const [id, button] of nodeButtons) button.classList.toggle('is-target', id === target.id);
@@ -328,6 +382,7 @@ function renderPrediction(node) {
 
 function inspect(node) {
   inspected = node;
+  wake();
   $('inspector').hidden = false;
   $('about-panel').hidden = true;
   $('about-button').setAttribute('aria-expanded', 'false');
@@ -339,7 +394,7 @@ function inspect(node) {
   $('street-unavailable').hidden = !!node.photo;
   $('photo-credit').hidden = !node.photo;
   if (node.photo) {
-    $('building-photo').src = node.photo.src + (node.photo.sha256 ? '?v=' + node.photo.sha256.slice(0, 10) : '');
+    showImage($('building-photo'), node.photo);
     $('building-photo').alt = `Street-level photograph of ${node.label || node.id} in Washington, D.C.`;
     $('photo-credit').innerHTML = `© ${escape(node.photo.credit || 'Mapillary contributors')}${node.photo.capturedAt ? ' · ' + escape(node.photo.capturedAt) : ''}${node.photo.sourceUrl ? ` · <a href="${escape(node.photo.sourceUrl)}" target="_blank" rel="noopener">Source ↗</a>` : ''}`;
   } else $('building-photo').removeAttribute('src');
@@ -347,7 +402,7 @@ function inspect(node) {
   $('satellite-unavailable').hidden = !!node.satellite;
   $('satellite-credit').hidden = !node.satellite;
   if (node.satellite) {
-    $('satellite-photo').src = node.satellite.src + '?v=' + node.satellite.sha256.slice(0, 10);
+    showImage($('satellite-photo'), node.satellite);
     $('satellite-photo').alt = `Satellite crop of ${node.label || node.id} in Washington, D.C.`;
     $('satellite-credit').textContent = node.satellite.credit;
   } else $('satellite-photo').removeAttribute('src');
@@ -366,12 +421,14 @@ function inspect(node) {
 function closeInspector() {
   $('inspector').hidden = true;
   inspected = null;
+  wake();
   for (const button of nodeButtons.values()) button.classList.remove('is-selected');
   frameCamera();
 }
 
 function setPlaying(value) {
   playing = value;
+  wake();
   flowPaused = !value;
   updatePlayButton();
 }
@@ -392,6 +449,7 @@ function updateGraphNavigation() {
   $('graph-steps').hidden = stage < 2;
   $('graph-steps').setAttribute('aria-label', stage === 3 ? 'Propagation steps' : 'Graph construction steps');
   $('phase-note').hidden = stage >= 2;
+  wake();
   $('app').dataset.graphStep = String(graphStep);
   $('app').dataset.propagateStep = String(propagateStep);
   const step = stage === 3 ? propagateStep : graphStep;
@@ -416,7 +474,8 @@ function setGraphStep(next, fromPlay = false) {
 function setPropagateStep(next, fromPlay = false) {
   if (stage !== 3 || !Number.isInteger(next) || next < 0 || next > 2) throw Error('Unknown propagation step');
   propagateStep = next; flowTime = 0; predictionShown = false; revealTime = 0;
-  loopPropagation = !fromPlay && next > 0;
+  // The last step runs once and then reveals the result, also when it is reached by hand.
+  loopPropagation = !fromPlay && next === 1;
   if (!fromPlay) { setPlaying(false); flowPaused = next === 0; }
   if (inspected) renderPrediction(inspected);
   updateGraphNavigation(); updatePlayButton();
@@ -441,7 +500,7 @@ function setStage(next, fromPlay = false) {
     if (+button.dataset.stage === stage) button.setAttribute('aria-current', 'step');
     else button.removeAttribute('aria-current');
   }
-  $('legend').hidden = stage < 2;
+  $('legend').hidden = stage < 1;
   if (stage === 0) closeInspector();
   if (inspected) renderPrediction(inspected);
   $('phase-note').textContent = ['An urban graph, unfolded.', 'Three layers. Four kinds of urban context.', 'Select a node to explore its features.', 'Same-type aggregation'][stage];
@@ -451,6 +510,7 @@ function setStage(next, fromPlay = false) {
 
 function frameCamera() {
   if (!camera) return;
+  wake();
   $('app').style.setProperty('--bottom-controls-height', `${document.querySelector('.bottom-ui').offsetHeight}px`);
   const w = innerWidth, h = innerHeight;
   const open = !$('inspector').hidden;
@@ -479,7 +539,7 @@ function frameCamera() {
     const availableWidth = Math.max(160, w - (open && w >= 700 ? $('inspector').offsetWidth + 72 : 48) - 55);
     const bottomControls = Math.max(170, document.querySelector('.bottom-ui').offsetHeight + 85);
     const bottomSpace = open && w < 700 ? $('inspector').offsetHeight + bottomControls : bottomControls;
-    const topSpace = 140;
+    const topSpace = w < 700 ? 235 : 140;
     const availableHeight = Math.max(120, h - topSpace - bottomSpace);
     const width = Math.max(...xs) - Math.min(...xs) + 65;
     const height = Math.max(...ys) - Math.min(...ys) + 65;
@@ -507,6 +567,7 @@ function setUpScene() {
   controls.minPolarAngle = .18; controls.maxPolarAngle = Math.PI / 2.1;
   controls.minZoom = .08; controls.maxZoom = 4;
   controls.enablePan = false;
+  controls.addEventListener('change', () => wake(600));
   controls.addEventListener('start', () => { $('tooltip').hidden = true; });
   // Keep an explicit user zoom instead of continuously restoring the stage's zoom.
   renderer.domElement.addEventListener('wheel', () => { zoomGoal = null; }, { passive: true });
@@ -539,6 +600,9 @@ function setUpScene() {
     inspect(node);
   });
   addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); frameCamera(); });
+  for (const type of ['pointermove', 'pointerdown', 'wheel', 'keydown', 'focusin']) addEventListener(type, () => wake(800), { passive: true });
+  document.addEventListener('visibilitychange', () => wake());
+  wake();
   renderer.setAnimationLoop(render);
 }
 
@@ -576,6 +640,7 @@ function updateLabels() {
       $('tooltip').style.top = `${y - 29}px`;
     }
   }
+  let room = innerWidth;
   for (const { type, element, coordinates } of layerTags) {
     element.hidden = stage === 0;
     const height = layers.get(type).position.y + 3;
@@ -585,15 +650,23 @@ function updateLabels() {
       const x = (projected.x + 1) * innerWidth / 2;
       if (x < left) { left = x; labelY = (-projected.y + 1) * innerHeight / 2; }
     }
+    if (!element.hidden) room = Math.min(room, left - 8 - element.offsetWidth - 20);
     element.style.left = `${Math.max(element.offsetWidth + 20, Math.min(left - 8, innerWidth - 20))}px`;
     element.style.top = `${labelY}px`;
   }
+  // Labels sit beside their layers; without room for that, the row of node types replaces them.
+  if (stage > 0) {
+    const compact = $('app').classList.contains('compact-labels');
+    $('app').classList.toggle('compact-labels', innerWidth <= 700 || room < (compact ? 24 : 0));
+  }
+  $('prediction-key').classList.toggle('is-visible', stage === 3 && predictionShown);
+  $('app').classList.toggle('has-prediction', stage === 3 && predictionShown);
   $('prediction-label').hidden = stage !== 3 || !predictionShown || !target?.prediction;
   $('prediction-label').style.opacity = String(reducedMotion ? 1 : Math.min(1, revealTime / PREDICTION_FADE));
   if (stage === 3 && predictionShown && target?.prediction) {
     projected.copy(point(target)).project(camera);
     $('prediction-label').textContent = `Predict: ${titleCase(target.prediction.top1)}`;
-    $('prediction-label').style.left = `${(projected.x + 1) * innerWidth / 2 + 16}px`;
+    $('prediction-label').style.left = `${Math.min((projected.x + 1) * innerWidth / 2 + 16, innerWidth - $('prediction-label').offsetWidth - 12)}px`;
     $('prediction-label').style.top = `${(-projected.y + 1) * innerHeight / 2 - 17}px`;
   }
 }
@@ -601,6 +674,9 @@ function updateLabels() {
 function render(time) {
   const elapsed = Math.min((time - lastFrame) / 1000, 1);
   const dt = Math.min(elapsed, .08); lastFrame = time;
+  const spreading = stage === 3 && predictionShown && spreadTime < SPREAD_DURATION;
+  if (!playbackRunning() && !spreading && performance.now() > awakeUntil) return;
+  if (spreading) { spreadTime += elapsed; wake(); }
   const ease = reducedMotion ? 1 : 1 - Math.exp(-dt * 4);
   const delta = viewGoal.clone().sub(controls.target).multiplyScalar(ease);
   controls.target.add(delta); camera.position.add(delta);
@@ -608,11 +684,16 @@ function render(time) {
   camera.updateProjectionMatrix();
   for (const [type, layer] of layers) layer.position.y += ((stage > 0 ? TYPES[type].level : 0) - layer.position.y) * ease;
   for (const material of basemapMaterials) material.uniforms.uOpacity.value += ((stage >= 2 ? .13 : .28) - material.uniforms.uOpacity.value) * ease;
-  for (const { mesh, node, base, opacity } of geometries) {
+  for (const { mesh, node, base, opacity, color, prediction } of geometries) {
     const focused = stage < 3 || selection.has(node.id);
     const layerOpacity = stage === 1 ? (node.type === 'building' ? .64 : node.type === 'plot' ? .54 : .8) : opacity * .65;
     let goal = base ? (stage > 0 ? (stage === 1 ? .24 : .16) : opacity) : (stage === 0 ? (node.type === 'street' ? .2 : 0) : layerOpacity * (focused ? 1 : .35));
     if (base && mesh.isLineSegments) goal *= .65;
+    if (prediction) {
+      const amount = spreadAmount(node);
+      goal += ((base ? .34 : .82) - goal) * amount;
+      mesh.material.color.copy(color).lerp(prediction, amount);
+    }
     mesh.material.opacity += (goal - mesh.material.opacity) * ease;
     mesh.material.depthWrite = mesh.material.opacity > .5;
     if (base && mesh.isMesh) mesh.castShadow = stage === 0;
@@ -626,6 +707,7 @@ function render(time) {
       else if (propagateStep === 2) {
         if (!predictionShown) {
           predictionShown = true;
+          startSpread();
           if (inspected) renderPrediction(inspected);
         }
         revealTime = Math.min(PREDICTION_FADE, revealTime + elapsed);

@@ -230,16 +230,16 @@
         <div class="row justify-center">
           <div class="md:col-8 lg:col-7 text-center">
             <h2 class="mb-8">Experience</h2>
-            <ul class="list-none">
+            <ul class="list-none experience-list">
               {{ range . }}
                 {{ $item := . }}
-                <li class="flex items-center justify-center mb-6{{ if $item.monochrome_logo }} experience-monochrome-logo{{ end }}{{ with $item.logo_size }} experience-logo-{{ . }}{{ end }}">
+                <li class="flex items-center mb-6{{ if $item.monochrome_logo }} experience-monochrome-logo{{ end }}{{ with $item.logo_size }} experience-logo-{{ . }}{{ end }}">
 
                   {{/* Logo wrapper - make clickable if URL provided */}}
                   {{ if $item.url }}
-                    <a href="{{ $item.url }}" target="_blank" rel="noopener" class="flex-shrink-0 mr-5 hover:opacity-75 transition-opacity duration-200">
+                    <a href="{{ $item.url }}" target="_blank" rel="noopener" class="experience-logo flex-shrink-0 mr-5 hover:opacity-75 transition-opacity duration-200">
                   {{ else }}
-                    <div class="flex-shrink-0 mr-5">
+                    <div class="experience-logo flex-shrink-0 mr-5">
                   {{ end }}
 
                   {{/* Light logo (default in light mode) */}}

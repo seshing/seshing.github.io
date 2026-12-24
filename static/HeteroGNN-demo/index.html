@@ -7,9 +7,9 @@
   <title>Urban graph for buildings · Washington, D.C.</title>
   <meta name="description" content="Explore a real Washington, D.C. urban graph, its morphology, and precomputed building-type predictions.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='m4 10 12-6 12 6-12 6Zm0 7 12 6 12-6M4 24l12 6 12-6' fill='none' stroke='%232b72a0' stroke-width='2'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="style.css?v=35">
+  <link rel="stylesheet" href="style.css?v=36">
   <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
-  <script type="module" src="app.js?v=27"></script>
+  <script type="module" src="app.js?v=28"></script>
 </head>
 <body>
   <main id="app">
@@ -38,6 +38,8 @@
       <span><i style="--color:#bc5145"></i>Intersection<b id="count-intersection"></b></span>
       <span><i style="--color:#7a59a4"></i>Urban plot<b id="count-plot"></b></span>
     </div>
+
+    <div id="prediction-key" class="legend prediction-key" aria-label="Predicted building types"></div>
 
     <section id="inspector" class="glass inspector" aria-label="Selected node details" hidden>
       <div class="inspector-header"><span id="node-kind" class="node-kind"></span><button id="close-inspector" class="icon-button" aria-label="Close node details"><svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button></div>
