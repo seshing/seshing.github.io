@@ -41,6 +41,7 @@
 {{ if and hugo.IsProduction (not hugo.IsServer) (ne .Layout "stats") }}
   {{ with site.Params.goatcounter_endpoint }}
     <script data-goatcounter="{{ . }}" async src="https://gc.zgo.at/count.js"></script>
+    <script defer src="{{ "js/clicks.js" | relURL }}"></script>
   {{ end }}
 {{ end }}
 
