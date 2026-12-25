@@ -1,0 +1,40 @@
+{{ define "main" }}
+{{ $css := resources.Get "css/stats.css" | minify | fingerprint }}
+{{ $js := resources.Get "js/stats.js" | minify | fingerprint }}
+<link rel="stylesheet" href="{{ $css.RelPermalink }}" integrity="{{ $css.Data.Integrity }}">
+<section class="visits container" id="visits" data-api="{{ replace site.Params.goatcounter_endpoint "/count" "/api/v0" }}">
+  <header class="visits-head">
+    <h1>{{ .Title }}</h1>
+    <div class="visits-actions" data-show="data" hidden>
+      <a href="{{ replace site.Params.goatcounter_endpoint "/count" "" }}" target="_blank" rel="noopener">GoatCounter</a>
+      <button type="button" id="visits-out">Disconnect</button>
+    </div>
+  </header>
+
+  <form class="visits-connect" id="visits-form" data-show="connect" hidden>
+    <label for="visits-key">This page is private. Paste a GoatCounter API key to open it.</label>
+    <div>
+      <input id="visits-key" type="password" autocomplete="off" spellcheck="false" required>
+      <button type="submit">Connect</button>
+    </div>
+    <p>Create one in <a href="{{ replace site.Params.goatcounter_endpoint "/count" "/user/api" }}" target="_blank" rel="noopener">GoatCounter</a> with only “Read statistics” ticked. It stays in this browser.</p>
+  </form>
+
+  <p class="visits-message" id="visits-message" role="status"></p>
+
+  <div data-show="data" hidden>
+    <dl class="visits-tiles" id="visits-tiles"></dl>
+    <div class="visits-range" role="group" aria-label="Time range">
+      <button type="button" data-days="7">7 days</button>
+      <button type="button" data-days="30">30 days</button>
+      <button type="button" data-days="0">All</button>
+    </div>
+    <div id="visits-body">
+      <div class="visits-chart" id="visits-chart"></div>
+      <div class="visits-lists" id="visits-lists"></div>
+    </div>
+    <p class="visits-note">One visit is one person opening one page. Visits from this browser are not counted.</p>
+  </div>
+</section>
+<script defer src="{{ $js.RelPermalink }}" integrity="{{ $js.Data.Integrity }}"></script>
+{{ end }}

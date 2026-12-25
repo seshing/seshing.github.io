@@ -38,7 +38,7 @@
 {{ partialCached "gtm.html" . }}
 
 <!-- GoatCounter: published production pages only -->
-{{ if and hugo.IsProduction (not hugo.IsServer) }}
+{{ if and hugo.IsProduction (not hugo.IsServer) (ne .Layout "stats") }}
   {{ with site.Params.goatcounter_endpoint }}
     <script data-goatcounter="{{ . }}" async src="https://gc.zgo.at/count.js"></script>
   {{ end }}
