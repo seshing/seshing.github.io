@@ -92,3 +92,9 @@
 #app.has-prediction #legend{display:none}
 @media(prefers-reduced-motion:reduce){#app .prediction-key,#app .prediction-key.is-visible{transition:none}}
 .prediction-label{white-space:nowrap!important;width:max-content}
+/* The close button stays in reach while a panel scrolls. */
+.inspector,.about-panel{padding-top:0;padding-left:22px;padding-right:22px}
+.inspector-header{position:sticky;top:0;z-index:2;margin:0 -22px;padding:12px 22px 6px;background:#fffffff7}
+@media(max-width:700px){.inspector,.about-panel{padding-left:16px;padding-right:16px}.inspector-header{margin:0 -16px;padding:10px 16px 6px}.about-panel{top:84px}#app:has(#inspector:not([hidden])) .legend,#app:has(#about-panel:not([hidden])) .legend{visibility:hidden}}
+/* On phones the two round buttons sit beside the logos, clear of the model and its prediction. */
+@media(max-width:700px){.top-actions{top:97px;bottom:auto;left:16px;right:auto}.about-panel{bottom:calc(var(--bottom-controls-height,170px) + 74px + env(safe-area-inset-bottom))}}

@@ -17,6 +17,7 @@ const PROPAGATE_DURATIONS = [0, 5.5, 5.5], PREDICTION_FADE = 2;
 const PREDICTION_COLORS = { office: '#3f7fb5', apartments: '#4fb096', commercial: '#e2a159', house: '#b3bf5c', education: '#d9869c', public: '#9684cc' };
 const UNPREDICTED_COLOR = '#c3cad0', SPREAD_DURATION = 2.4, SPREAD_FADE = .7;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const canHover = matchMedia('(hover: hover)');
 const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const titleCase = value => String(value).replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 
@@ -177,6 +178,7 @@ function addNodeButton(node) {
     inspect(node);
   });
   button.addEventListener('mouseenter', () => {
+    if (!canHover.matches) return; // a tap opens the details instead
     $('tooltip').textContent = `${TYPES[node.type].name} · ${node.label || node.id}`;
     $('tooltip').hidden = false;
   });
