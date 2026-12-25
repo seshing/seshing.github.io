@@ -3,6 +3,7 @@
 {{ $js := resources.Get "js/stats.js" | minify | fingerprint }}
 {{ $map := resources.Get "js/stats-map.json" | fingerprint }}
 {{ $goat := replace site.Params.goatcounter_endpoint "/count" "" }}
+<link rel="preconnect" href="{{ $goat }}" crossorigin>
 <link rel="stylesheet" href="{{ $css.RelPermalink }}" integrity="{{ $css.Data.Integrity }}">
 <section class="visits container" id="visits" data-api="{{ $goat }}/api/v0" data-map="{{ $map.RelPermalink }}">
   <header class="visits-head">
@@ -31,13 +32,10 @@
       <button type="button" data-days="30">30 days</button>
       <button type="button" data-days="365">Year</button>
     </div>
-    <section class="visits-part" id="part-map">
-      <h2>Where visitors are</h2>
-      <div class="visits-split"><div class="visits-map" id="visits-map"></div><div class="visits-list" id="visits-places"></div></div>
-    </section>
-    <section class="visits-part" id="part-flow">
-      <h2>How they arrive, and what they open</h2>
-      <div class="visits-split"><div class="visits-flow" id="visits-flow"></div><div class="visits-list" id="visits-refs"></div></div>
+    <section class="visits-part visits-lists" id="part-lists">
+      <div id="visits-pages"></div>
+      <div id="visits-refs"></div>
+      <div id="visits-places"></div>
     </section>
     <section class="visits-part" id="part-clicks">
       <h2>Links they click</h2>
@@ -46,6 +44,10 @@
     <section class="visits-part" id="part-days">
       <h2>Day by day</h2>
       <div class="visits-chart" id="visits-chart"></div>
+    </section>
+    <section class="visits-part" id="part-map">
+      <h2>Where visitors are</h2>
+      <div class="visits-map" id="visits-map"></div>
     </section>
     <p class="visits-note">One visit is one person opening one page. Visits and clicks from this browser are not counted.</p>
   </div>

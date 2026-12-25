@@ -27,7 +27,6 @@
     [/youtube/, "YouTube"],
     [/ual\.sg/, "Urban Analytics Lab"],
   ];
-  const SHORT = { "Environmental Exposure": "Environment", "Urban Analytics Lab": "UAL" };
   const $ = (id) => document.getElementById(id);
   const root = $("visits"), api = root.dataset.api;
   let key = localStorage.getItem(KEY), days = 30, run = 0;
@@ -48,15 +47,11 @@
   };
   const show = (name) => root.querySelectorAll("[data-show]").forEach((e) => (e.hidden = e.dataset.show !== name));
   const say = (text) => ($("visits-message").textContent = text || "");
-  const busy = (ids, on) => ids.forEach((id) => $("part-" + id).classList.toggle("loading", on));
+  const busy = (on) => ["visits-refs", "visits-places", "part-map"].forEach((id) => $(id).classList.toggle("loading", on));
   const num = (n) => n.toLocaleString("en-US");
   const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
   const sum = (list, f = (d) => d.n) => list.reduce((n, d) => n + f(d), 0);
   const byCount = (a, b) => b.n - a.n;
-  const press = (node, fn) => {
-    node.addEventListener("click", fn);
-    node.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fn(); } });
-  };
 
   /* dates are plain YYYY-MM-DD strings, stepped in UTC so daylight saving cannot skip a day */
   const step = (day, n) => new Date(Date.parse(day) + n * 864e5).toISOString().slice(0, 10);
@@ -76,7 +71,7 @@
         tip.style.top = Math.max(0, y - tip.offsetHeight - 8) + "px";
       };
       const off = () => (tip.hidden = true);
-      for (const t of ["pointerenter", "focus"]) node.addEventListener(t, on);
+      for (const t of ["pointerenter", "focus", "click"]) node.addEventListener(t, on);
       for (const t of ["pointerleave", "blur"]) node.addEventListener(t, off);
     };
   }
@@ -99,21 +94,25 @@
     return ol;
   }
   function panel(box, title, items, back) {
-    const h = el("h3", title);
+    const h = el("h2", title);
     if (back) { const b = el("button", "Show all"); b.type = "button"; b.addEventListener("click", back); h.append(b); }
     box.replaceChildren(h, rows(items));
   }
 
   /* ---------- GoatCounter ---------- */
-  let slot = 0; // it allows four requests a second
+  /* It allows four requests a second, and a browser sends two for each question: four at once, then two a second. */
+  let ready = 0;
   async function get(path, query, again = 2) {
-    const wait = Math.max(0, slot - Date.now());
-    slot = Date.now() + wait + 280;
+    const now = Date.now();
+    ready = Math.max(ready, now - 500);
+    const wait = Math.max(0, ready - now);
+    ready += 500;
     await pause(wait);
     let r;
     try {
       r = await fetch(`${api}/stats/${path}?${new URLSearchParams(query)}`, { headers: { Authorization: "Bearer " + key } });
     } catch {
+      if (again) { await pause(1100); return get(path, query, again - 1); } // going over the limit can look like this too
       throw Error("Could not reach GoatCounter. An ad blocker may be stopping it on this page.");
     }
     if (r.status === 429 && again) { await pause(1100); return get(path, query, again - 1); }
@@ -135,15 +134,19 @@
   /* Everything that does not depend on the range: the day totals, and each page and link by day. */
   async function boot() {
     const yearAgo = step(today(), -364), from = midnight(yearAgo > SINCE ? yearAgo : SINCE);
-    const all = await get("total", { start: midnight(SINCE) });
-    const hits = [];
-    for (let i = 0, more = true; more && i < 5; i++) {
-      const query = { start: from, limit: 100 };
-      if (hits.length) query.exclude_paths = hits.map((h) => h.path_id).join();
-      const part = await get("hits", query);
-      hits.push(...(part.hits || []));
-      more = part.more && part.hits?.length;
-    }
+    const pages = async () => {
+      const hits = [];
+      for (let i = 0, more = true; more && i < 5; i++) {
+        const query = { start: from, limit: 100 };
+        if (hits.length) query.exclude_paths = hits.map((h) => h.path_id).join();
+        const part = await get("hits", query);
+        hits.push(...(part.hits || []));
+        more = part.more && part.hits?.length;
+      }
+      return hits;
+    };
+    const [all, hits, shape] = await Promise.all([get("total", { start: midnight(SINCE) }), pages(), world || fetch(root.dataset.map).then((r) => r.json())]);
+    world = shape;
     paths = hits.map((h) => {
       const click = h.event && /^click (\S+) (.+)$/.exec(h.path);
       const [kind, about] = (h.title || "").split(/ · (.*)/s);
@@ -158,7 +161,6 @@
     daily = [];
     for (let d = SINCE; d <= last; d = step(d, 1)) daily.push({ day: d, n: seen.get(d) || 0 });
     total = Math.max(0, (all.total || 0) - (all.total_events || 0));
-    world ||= await fetch(root.dataset.map).then((r) => r.json());
   }
 
   /* ---------- drawing ---------- */
@@ -182,20 +184,31 @@
     const s = svg("svg", { viewBox: `0 0 ${world.w} ${world.h}`, role: "group", "aria-label": "World map of visits" });
     s.append(svg("path", { class: "land", d: world.dots }));
     box.replaceChildren(s);
-    const tip = tooltip(box), max = Math.max(...view.places.map((p) => p.n), 1), big = 9 + W * 0.024;
+    const tip = tooltip(box), max = Math.max(...view.places.map((p) => p.n), 1), big = 8 + W * 0.02;
     for (const p of [...view.places].sort(byCount)) {
       const at = world.c[p.id];
       if (!at || !p.n) continue;
       const r = Math.max(4, Math.sqrt(p.n / max) * big);
-      const c = svg("circle", { cx: at[0], cy: at[1], r: r / k, tabindex: 0, role: "button", "aria-label": `${p.name}: ${num(p.n)} visits`, "data-id": p.id, "vector-effect": "non-scaling-stroke" });
+      const c = svg("circle", { cx: at[0], cy: at[1], r: r / k, tabindex: 0, role: "img", "aria-label": `${p.name}: ${num(p.n)} visits`, "data-id": p.id, "vector-effect": "non-scaling-stroke" });
       tip(c, at[0] * k, at[1] * k - r, num(p.n), p.name);
-      press(c, () => place(p));
       s.append(c);
     }
   }
+
+  function pages() {
+    const m = new Map();
+    for (const p of paths) if (!p.event) m.set(p.page, (m.get(p.page) || 0) + between(p));
+    panel($("visits-pages"), "Pages", [...m].map(([name, n]) => ({ name, n })));
+  }
+  /* sources open to their exact addresses, countries to their regions */
+  function refs(name) {
+    const box = $("visits-refs"), m = new Map();
+    for (const r of view.refs) m.set(r.source, [...(m.get(r.source) || []), r]);
+    if (name) return panel(box, name, m.get(name).map((r) => ({ name: r.ref, n: r.n })), () => refs());
+    panel(box, "Came from", [...m].map(([name, list]) => ({ name, n: sum(list), pick: list.some((r) => r.ref.includes("/")) && name !== "My website" && (() => refs(name)) })));
+  }
   async function place(p) {
     const box = $("visits-places"), mine = view;
-    $("visits-map").querySelectorAll("circle").forEach((c) => c.classList.toggle("on", !!p && c.dataset.id === p.id));
     mine.place = p;
     if (!p) return panel(box, "Countries", view.places.map((q) => ({ ...q, pick: q.id && (() => place(q)) })));
     try {
@@ -203,77 +216,7 @@
     } catch (e) { return say(e.message); }
     if (mine !== view || mine.place !== p) return;
     const known = p.regions.some((r) => r.name && r.name !== "(unknown)");
-    panel(box, `${p.name} · ${num(p.n)}`, known ? p.regions.map((r) => ({ name: r.name && r.name !== "(unknown)" ? r.name : "Unknown region", n: r.count })) : [{ name: "Region not recorded", n: p.n }], () => place(null));
-  }
-
-  function flow() {
-    const box = $("visits-flow"), W = box.clientWidth, links = view.links;
-    if (!W) return;
-    box.classList.remove("picked");
-    if (!links.length) return box.replaceChildren(el("p", "Nothing yet", "visits-empty"));
-    const group = (side) => {
-      const m = new Map();
-      for (const l of links) m.set(l[side], (m.get(l[side]) || 0) + l.n);
-      return [...m].map(([name, n]) => ({ name, n, side })).sort(byCount);
-    };
-    const left = group("source"), right = group("page"), all = [...left, ...right];
-    const small = W < 560, room = small ? 108 : 200, bar = 10, gap = 12, least = 22, H = Math.max(small ? 300 : 360, Math.max(left.length, right.length) * (least + gap));
-    const tall = (list, k) => sum(list, (d) => Math.max(least, d.n * k) + gap) - gap;
-    let lo = 0, hi = H;
-    for (let i = 0; i < 40; i++) { const k = (lo + hi) / 2; Math.max(tall(left, k), tall(right, k)) > H ? (hi = k) : (lo = k); }
-    for (const list of [left, right]) {
-      let y = (H - tall(list, lo)) / 2;
-      for (const d of list) { const space = Math.max(least, d.n * lo); d.h = Math.max(2, d.n * lo); d.y = y + (space - d.h) / 2; d.out = d.y; y += space + gap; }
-    }
-    const s = svg("svg", { viewBox: `0 0 ${W} ${H}`, height: H, role: "group", "aria-label": "Visits from each source to each page" });
-    const x0 = room + bar, x1 = W - room - bar, mid = (x0 + x1) / 2, order = (d) => all.indexOf(d);
-    const ribbons = links.map((l) => ({ ...l, a: left.find((d) => d.name === l.source), b: right.find((d) => d.name === l.page) }))
-      .sort((p, q) => order(p.a) - order(q.a) || order(p.b) - order(q.b));
-    box.replaceChildren(s);
-    const tip = tooltip(box);
-    for (const r of ribbons) {
-      const h = Math.max(1, r.n * lo), y0 = r.a.out, y1 = r.b.out;
-      r.a.out += r.n * lo; r.b.out += r.n * lo;
-      r.node = svg("path", { class: "ribbon", d: `M${x0} ${y0}C${mid} ${y0} ${mid} ${y1} ${x1} ${y1}v${h}C${mid} ${y1 + h} ${mid} ${y0 + h} ${x0} ${y0 + h}z` });
-      tip(r.node, mid, (y0 + y1 + h) / 2, num(r.n), `${r.source} → ${r.page}`);
-      s.append(r.node);
-    }
-    const light = (d) => {
-      box.classList.toggle("picked", !!d);
-      for (const r of ribbons) r.node.classList.toggle("on", !!d && r[d.side] === d.name);
-      for (const n of all) n.node.classList.toggle("on", !!d && n.name === d.name && n.side === d.side);
-    };
-    const kept = () => all.find((d) => view.pick && d.name === view.pick.name && d.side === view.pick.side);
-    for (const d of all) {
-      const isLeft = d.side === "source", x = isLeft ? room - 10 : W - room + 10, y = d.y + d.h / 2;
-      d.node = svg("g", { class: "node", tabindex: 0, role: "button", "aria-label": `${d.name}: ${num(d.n)} visits` });
-      const text = svg("text", { x, y: y + 5, "text-anchor": isLeft ? "end" : "start" }, (small && SHORT[d.name]) || d.name), count = svg("text", { class: "count" }, num(d.n));
-      d.node.append(svg("rect", { class: "area", x: isLeft ? 0 : W - room - bar, y: y - Math.max(least, d.h) / 2, width: room + bar, height: Math.max(least, d.h) }),
-        svg("rect", { x: isLeft ? room : W - room - bar, y: d.y, width: bar, height: d.h, rx: 2 }), text, count);
-      s.append(d.node);
-      const space = room - 12 - (small ? 0 : 8 + num(d.n).length * 8);
-      for (let t = text.textContent; text.getComputedTextLength() > space && t.length > 3; ) { t = t.slice(0, -1); text.textContent = t.trim() + "…"; }
-      if (small) count.remove(); // no room on phones; tapping shows the number
-      const w = text.getComputedTextLength() + 7;
-      count.setAttribute("x", isLeft ? x - w : x + w); count.setAttribute("y", y + 5); count.setAttribute("text-anchor", isLeft ? "end" : "start");
-      d.node.append(svg("title", {}, d.name));
-      d.node.addEventListener("pointerenter", () => light(d));
-      d.node.addEventListener("pointerleave", () => light(kept()));
-      press(d.node, () => { view.pick = kept() === d ? null : { name: d.name, side: d.side, n: d.n }; light(kept()); refs(); });
-    }
-    view.clear = () => { view.pick = null; light(null); refs(); };
-    light(kept());
-  }
-  function refs() {
-    const pick = view.pick, m = new Map();
-    for (const r of view.refs) {
-      if (pick ? r[pick.side] !== pick.name : r.source === "My website" || !r.ref) continue;
-      const name = r.ref || "Direct", other = pick?.side === "source" ? "→ " + r.page : "", id = name + other;
-      const row = m.get(id) || { name, note: other, n: 0, full: `${name} → ${r.page}` };
-      row.n += r.n;
-      m.set(id, row);
-    }
-    panel($("visits-refs"), pick ? `${pick.name} · ${num(pick.n)}` : "Exact addresses", [...m.values()], pick && view.clear);
+    panel(box, p.name, known ? p.regions.map((r) => ({ name: r.name && r.name !== "(unknown)" ? r.name : "Unknown region", n: r.count })) : [{ name: "Region not recorded", n: p.n }], () => place(null));
   }
 
   function clicks() {
@@ -336,51 +279,27 @@
   const startDay = () => daily.at(-days)?.day || daily[0].day;
   const between = (p) => { const from = startDay(); let n = 0; for (const [d, v] of p.days) if (d >= from) n += v; return n; };
 
-  async function places(next) {
-    const got = await get("locations", { ...next.query, limit: 100 });
-    next.places = (got.stats || []).map((p) => ({ id: p.name && p.id, name: p.name || "Unknown", n: p.count }));
-  }
-  /* who sent visitors to the busiest pages, one request a page */
-  async function arrivals(next) {
-    const pages = new Map();
-    for (const p of paths) if (!p.event) { const n = between(p); if (n) pages.set(p.page, [...(pages.get(p.page) || []), { id: p.id, n }]); }
-    const top = [...pages].map(([page, ids]) => ({ page, ids: ids.sort(byCount), n: sum(ids) })).sort(byCount).slice(0, 6);
-    next.refs = (await Promise.all(top.flatMap(({ page, ids }) => ids.slice(0, 2).map(async ({ id }) =>
-      ((await get("hits/" + id, { start: next.query.start, limit: 100 })).refs || []).map((r) => ({ ref: r.name || "", source: sourceName(r.name || ""), page, n: r.count })))))).flat();
-    const size = new Map(), m = new Map();
-    for (const r of next.refs) size.set(r.source, (size.get(r.source) || 0) + r.n);
-    const keep = new Set([...size].sort((a, b) => b[1] - a[1]).slice(0, size.size > 7 ? 6 : 7).map((r) => r[0]));
-    for (const r of next.refs) {
-      if (!keep.has(r.source)) r.source = "Other sites";
-      const id = r.source + "\n" + r.page;
-      if (!m.has(id)) m.set(id, { source: r.source, page: r.page, n: 0 });
-      m.get(id).n += r.n;
-    }
-    next.links = [...m.values()].filter((l) => l.n > 0);
-  }
-
   async function load(first) {
     const mine = ++run;
     root.querySelectorAll("[data-days]").forEach((b) => b.setAttribute("aria-pressed", +b.dataset.days === days));
-    busy(["map", "flow"], true);
+    busy(true);
     try {
       if (first) await boot();
-      const next = { query: { start: midnight(startDay()) }, places: [], refs: [], links: [], pick: null };
-      const ids = paths.filter((p) => !p.event).map((p) => p.id);
-      if (ids.length && ids.length < 200 && paths.some((p) => p.event)) next.query.include_paths = ids.join();
-      await places(next);
       if (mine !== run) return true;
       say();
       show("data");
-      const old = view;
-      view = next;
-      tiles(); map(); place(null); clicks(); chart();
-      busy(["map"], false);
-      if (!old) $("visits-flow").replaceChildren(el("p", "Loading…", "visits-empty"));
-      await arrivals(next);
+      tiles(); pages(); clicks(); chart(); // these need no further question
+      if (!view) for (const [id, title] of [["visits-refs", "Came from"], ["visits-places", "Countries"]]) $(id).replaceChildren(el("h2", title), el("p", "Loading…", "visits-empty"));
+      const query = { start: midnight(startDay()) }, ids = paths.filter((p) => !p.event).map((p) => p.id);
+      if (ids.length && ids.length < 200 && paths.some((p) => p.event)) query.include_paths = ids.join();
+      const [places, refs_] = await Promise.all([get("locations", { ...query, limit: 100 }), get("toprefs", { ...query, limit: 100 })]);
       if (mine !== run) return true;
-      await Promise.race([document.fonts.ready, pause(800)]); // labels are measured, but never wait long for a font
-      flow(); refs();
+      view = {
+        query,
+        places: (places.stats || []).map((p) => ({ id: p.name && p.id, name: p.name || "Unknown", n: p.count })),
+        refs: (refs_.stats || []).map((r) => ({ ref: r.name || "", source: sourceName(r.name || ""), n: r.count })),
+      };
+      refs(); place(null); map();
       return true;
     } catch (e) {
       if (mine !== run) return false;
@@ -388,7 +307,7 @@
       if (e.badKey) { localStorage.removeItem(KEY); key = null; show("connect"); }
       return false;
     } finally {
-      if (mine === run) busy(["map", "flow"], false);
+      if (mine === run) busy(false);
     }
   }
 
@@ -419,7 +338,7 @@
     if (innerWidth === wide) return; // phones resize when the address bar hides
     wide = innerWidth;
     clearTimeout(timer);
-    timer = setTimeout(() => { if (view) { map(); place(view.place || null); flow(); chart(); } }, 120);
+    timer = setTimeout(() => { if (daily.length) chart(); if (view) map(); }, 120);
   });
 
   if (key) { say("Loading…"); load(true); } else show("connect");

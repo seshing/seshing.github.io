@@ -27,24 +27,18 @@
 .visits-range button{padding:6px 14px;font-size:14px;color:var(--soft);border-radius:6px}
 .visits-range button:hover{color:var(--ink)}
 .visits-range button[aria-pressed=true]{color:var(--ink);background:var(--wash);font-weight:600}
-.visits-part{margin-bottom:56px;transition:opacity .15s}
-.visits-part.loading{opacity:.35}
-.visits-part h2{margin:0 0 20px;font-size:20px;line-height:1.3}
-.visits-split{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:48px;align-items:start}
-.visits-map,.visits-flow{position:relative}
-.visits-map svg,.visits-flow svg{display:block;width:100%;overflow:visible}
+.visits-part{margin-bottom:56px}
+#visits-refs,#visits-places,#part-map{transition:opacity .15s}
+.visits .loading{opacity:.4}
+.visits-part h2{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 0 20px;font-size:20px;line-height:1.3}
+.visits-part h2 button{flex:none;font-family:var(--font-primary,inherit);font-size:14px;color:var(--soft);font-weight:400;text-decoration:underline;text-underline-offset:3px}
+.visits-part h2 button:hover{color:var(--ink)}
+.visits-lists{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:40px 48px}
+.visits-map{position:relative}
+.visits-map svg{display:block;width:100%;overflow:visible}
 .visits-map .land{fill:none;stroke:var(--dot);stroke-width:3;stroke-linecap:round}
 .visits-map circle{fill:var(--bar);fill-opacity:.6;stroke:var(--page);stroke-width:1.5;cursor:pointer;outline:none;transition:fill-opacity .15s}
 .visits-map circle:hover,.visits-map circle:focus-visible,.visits-map circle.on{fill-opacity:.95}
-.visits-flow text{font-size:14px;fill:var(--ink)}
-.visits-flow .count{fill:var(--soft);font-size:13px}
-.visits-flow .ribbon{fill:var(--bar);opacity:.22;transition:opacity .15s}
-.visits-flow .node rect{fill:var(--bar)}
-.visits-flow .node{cursor:pointer;outline:none}
-.visits-flow .node .area{fill:transparent}
-.visits-flow .node:focus-visible text,.visits-flow .node.on text:not(.count){font-weight:600}
-.visits-flow.picked .ribbon{opacity:.07}
-.visits-flow.picked .ribbon.on{opacity:.5}
 .visits-chart{position:relative;height:200px}
 .visits-chart svg{display:block;width:100%;height:100%;overflow:visible}
 .visits-chart text{fill:var(--soft);font-size:12px}
@@ -54,9 +48,7 @@
 .visits-chart .hit:hover+.bar,.visits-chart .hit:focus+.bar{opacity:.7}
 .visits-tip{position:absolute;z-index:2;top:0;padding:6px 10px;font-size:13px;line-height:1.35;white-space:nowrap;color:var(--soft);background:var(--page);border:1px solid var(--line);border-radius:6px;box-shadow:0 4px 14px rgb(0 0 0/.1);pointer-events:none}
 .visits-tip b{display:block;font-size:15px;color:var(--ink)}
-.visits-list h3,.visits-clicks h3{display:flex;justify-content:space-between;gap:12px;margin:0 0 14px;font-size:14px;line-height:1.4;font-weight:600;color:var(--ink)}
-.visits-list h3 button{color:var(--soft);font-weight:400;text-decoration:underline;text-underline-offset:3px}
-.visits-list h3 button:hover{color:var(--ink)}
+.visits-clicks h3{margin:0 0 14px;font-size:14px;line-height:1.4;font-weight:600;color:var(--ink)}
 .visits ol{margin:0;padding:0;list-style:none}
 .visits li{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;margin-bottom:12px;font-size:14px;line-height:1.5}
 .visits li .name{overflow:hidden;text-align:left;text-overflow:ellipsis;white-space:nowrap}
@@ -77,8 +69,6 @@
   .visits-range button{min-height:40px}
   .visits-chart{height:180px}
   .visits-part{margin-bottom:44px}
-  .visits-flow text{font-size:13px}
-  .visits-clicks{grid-template-columns:minmax(0,1fr)}
+  .visits-lists,.visits-clicks{grid-template-columns:minmax(0,1fr)}
 }
-@media(max-width:900px){.visits-split{grid-template-columns:minmax(0,1fr);gap:24px}}
 @media(prefers-reduced-motion:reduce){.visits *{transition:none!important}}
